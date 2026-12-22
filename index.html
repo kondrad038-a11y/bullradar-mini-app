@@ -143,12 +143,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <div class="hero"><div><small id="headline">Выход из позиции</small><h1 id="priceOut">— ₽</h1><p id="delta">Заполните позицию и бюджет</p></div>
 <svg viewBox="0 0 112 90" aria-hidden="true" fill="var(--red)"><path d="M6 22h2v50H6zM0 29h14v28H0zM30 43h2v42h-2zM24 50h14v23H24z"/><path fill="var(--mint)" d="M54 33h2v45h-2zM48 40h14v28H48zM78 15h2v46h-2zM72 22h14v30H72zM102 1h2v42h-2zM96 8h14v23H96z"/></svg></div>
 <small id="source">Ручной ввод</small>
-<details id="import" class="tools"><summary>Импорт портфеля</summary>
-<p>Для любого брокера заполните CSV по шаблону. Одна строка на акцию и счёт. Только рубли. Вместо номера счёта укажите псевдоним. Удалите примеры TEST.</p>
-<a id="sample" download="BullRadar.csv">Скачать шаблон CSV ↓</a>
-<p>В этом разделе файл обрабатывается на устройстве. Подойдут CSV по шаблону или снимок BullRadar JSON. Не добавляйте токены и полные отчёты.</p>
-<input aria-label="Файл портфеля" id="file" type="file" accept=".csv,.json,application/json,text/csv">
-<p id="fileError" role="alert" class="red"></p><button id="reset">Вернуться к ручному вводу</button></details>
+<div id="import"><button hidden id="reset">Ввести вручную</button></div>
 <select hidden id="choose" aria-label="Акция и счёт"></select>
 <div class="nav"><button id="compare" aria-pressed="true">Сравнить</button><button id="card" aria-pressed="false">Один расчёт</button></div>
 <form autocomplete="off" id="form"><div class="pair"><label>Тикер<input id="s" placeholder="SBER" maxlength="20" required></label><label>Акций, шт.<input id="qty" inputmode="numeric" required></label><label>Средняя цена, ₽<input id="avg" inputmode="decimal" required></label><label>Цена допокупки, ₽<input id="price" inputmode="decimal" required></label></div>
@@ -189,26 +184,6 @@ function compute(x,budget){
  return {budget,buy,spend:up(spend,.01),total,average,zero,target,loss,excess:Math.max(0,loss-risk),z:stats(zero),t:stats(target),profit:target*total*(1-fee)-base}
 }
 
-const sample='Брокер;Счёт;Тикер;Количество;Средняя;Цена;Лот;Шаг;Покупка%;Продажа%\nФинам;А;TEST;100;110;100;10;0,01;0,05;0,05\nБКС;Б;TEST;50;108;100;10;0,01;0,04;0,04'
-function parsePortfolio(text){
- const lines=text.replace(/^\uFEFF/,'').trim().split(/\r?\n/)
- const split=l=>l.split(';').map(v=>v.trim().replace(/^"([^"]*)"$/,'$1'))
- if(split(lines.shift()).join(';')!==sample.split('\n')[0]||!lines.length||lines.length>200)throw Error('Нужны заголовки из шаблона и от 1 до 200 позиций.')
- const seen=new Set()
- return {stamp:'CSV · цены из файла',positions:lines.map((l,i)=>{
- try{
- const parts=split(l),[broker,account,id,...vals]=parts,s=id.toUpperCase()
- if(parts.length!==10||![broker,account].every(v=>/^[а-яёa-z0-9][а-яёa-z0-9 ._-]{0,29}$/i.test(v))||!/^[A-Z][A-Z0-9._-]{0,19}$/.test(s))throw Error()
- const key=[broker,account,s].join('|').toUpperCase()
- if(seen.has(key))throw Error()
- seen.add(key)
- const [qty,avg,price,lot,tick,entry,fee]=vals.map(num)
- const x={broker,account,s,qty,avg,price,lot,tick,entry,fee,goal:0,risk:null,drop:3,budget:0}
- compute({...x,risk:0},0)
- return x
- }catch{throw Error('Строка '+(i+2)+' · проверьте числа, тикер и повторы на одном счёте.')}
- })}
-}
 
 const $=id=>document.getElementById(id), num=t=>{t=String(t).trim().replace(/[\u202f\u00a0]/g,'').replace(',','.');if(!/^\d{1,12}(\.\d{1,8})?$/.test(t))throw Error('Введите неотрицательные числа без разделителей тысяч.');return Number(t)}
 const fmt=(n,d=2)=>n.toLocaleString('ru-RU',{maximumFractionDigits:d}),rub=(n,d=2)=>fmt(n,d)+' ₽'
@@ -221,27 +196,16 @@ for(const m of ['compare','card'])$(m).onclick=()=>switchMode(m)
 function choose(){
  selected=pos[$('choose').selectedIndex];if(!selected)return; $('headline').textContent=mode==='card'?'Цена выхода':'Цена выхода · бюджет 1'
  for(const k of ['s',...fields,'budget'])$(k).value=String(selected[k]??'').replace(k==='s'?' ':'.',',')
- $('b1').value=selected.budget?editFormat('b1',$('budget').value):'';$('s').readOnly=true;$('source').textContent='Снимок · '+stamp+(selected.market?' · Цена брокера '+rub(selected.market,8):'')+' · не онлайн'
- $('limits').open=!!selected.broker;$('import').open=false;clearResults()
+ $('b1').value=selected.budget?editFormat('b1',$('budget').value):'';$('s').readOnly=true;$('source').textContent=(selected.live?'Т-Инвестиции · ':'Снимок · ')+stamp+(selected.market?' · Цена брокера '+rub(selected.market,8):'')+(selected.live?'':' · не онлайн')
+ $('limits').open=!!selected.broker;$('reset').hidden=false;clearResults()
 }
 function loadData(data){
  if(!Array.isArray(data.positions)||!data.positions.length||data.positions.length>200||!data.positions.every(x=>/^[A-Z][A-Z0-9._-]{0,19}$/.test(x.s)&&(!x.hist||Array.isArray(x.hist))))throw Error('Проверьте формат снимка.')
  pos=data.positions;stamp=String(data.stamp||'дата неизвестна').slice(0,40);$('choose').replaceChildren(...pos.map(x=>new Option([x.s,x.broker,x.account].filter(Boolean).join(' · '),x.s)));$('choose').hidden=false;$('choose').value=pos.some(x=>x.s==='NLMK')?'NLMK':pos[0].s;choose()
 }
 $('choose').onchange=choose
-$('sample').href='data:text/csv;charset=utf-8,'+encodeURIComponent('\uFEFF'+sample)
-$('file').onchange=async e=>{
- const f=e.target.files[0];if(!f)return
- $('fileError').textContent=''
- try{
- if(f.size>3000000)throw Error('Выберите файл до 3 МБ.')
- const csv=/\.csv$/i.test(f.name),txt=await f.text()
- loadData(csv?parsePortfolio(txt):JSON.parse(txt))
- }catch(err){$('fileError').textContent=err instanceof SyntaxError?'Проверьте формат JSON.':err.message}
- finally{e.target.value=''}
-}
 $('form').addEventListener('invalid',()=>{$('limits').open=true},true)
-$('reset').onclick=()=>{pos=[];selected=null;$('headline').textContent=mode==='card'?'Цена выхода':'Цена выхода · бюджет 1';$('fileError').textContent='';$('choose').replaceChildren();$('choose').hidden=true;$('s').readOnly=false;$('form').reset();count=1;showAmounts();$('limits').open=true;$('source').textContent='Ручной расчёт';clearResults()}
+$('reset').onclick=()=>{pos=[];selected=null;$('headline').textContent=mode==='card'?'Цена выхода':'Цена выхода · бюджет 1';$('reset').hidden=true;$('choose').replaceChildren();$('choose').hidden=true;$('s').readOnly=false;$('form').reset();count=1;showAmounts();$('limits').open=true;$('source').textContent='Ручной расчёт';clearResults()}
 $('form').oninput=clearResults
 function read(){
  const s=$('s').value.trim().toUpperCase()
