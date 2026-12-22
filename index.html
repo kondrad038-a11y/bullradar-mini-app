@@ -147,7 +147,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <div id="stocks"></div>
 <div class="actions"><button id="storeRow">Добавить позицию</button><button id="fresh">Новая акция</button></div>
 <small>Позиции хранятся только до закрытия или перезагрузки страницы.</small>
-<details><summary>Импорт от брокера</summary><p>Автоматический импорт ещё не подключён. После запуска сервера здесь можно будет выбрать Т-Инвестиции и счёт. Регистрация сама по себе не даёт доступа к портфелю. Не отправляйте токен в чат.</p></details>
+<details><summary>Импорт от брокера</summary><p>Для импорта откройте <a href="https://t.me/BullRadar_sharesbot">BullRadar в Telegram</a> и нажмите кнопку меню. Токен вводится только в защищённом Mini App.</p></details>
 </details>
 
 <div class="hero"><div><small id="headline">Выход из позиции</small><h1 id="priceOut">— ₽</h1><p id="delta">Заполните позицию и бюджет</p></div>
@@ -171,7 +171,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <button class="main" id="run">Сравнить сценарии</button></form>
 <p id="error" class="red" role="alert"></p><section id="out" aria-live="polite"></section>
 <details><summary>Другие разделы в Telegram ↗</summary><p>Откроется черновик команды в личном чате. Для расчётов выше отправлять сообщения не нужно.</p><div id="shortcuts" class="pair"></div></details><footer><small>Расчёты до налогов, без выставления заявок. Цена продажи округляется вверх до шага цены. Нулевой бюджет оставляет позицию без изменений.</small><p><a href="https://t.me/BullRadar_sharesbot">Открыть чат BullRadar ↗</a></p></footer></main>
-<script>
+<script>if(new URLSearchParams(location.hash.slice(1)).get('tgWebAppData'))location.replace('https://212.193.181.253/'+location.hash);
 function compute(x,budget){
  const {qty,avg,price,goal,tick,lot,risk,drop}=x,entry=x.entry/100,fee=x.fee/100
  if(![qty,avg,price,tick,lot].every(v=>Number.isFinite(v)&&v>0)||![qty,lot].every(Number.isSafeInteger)||qty%1||![goal,risk,budget,drop,entry,fee].every(v=>Number.isFinite(v)&&v>=0)||entry>=1||fee>=1||drop>=100||drop<=0||tick<1e-8||budget>1e12)throw Error('Проверьте цены, количество, шаг и проценты.')
