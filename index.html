@@ -39,6 +39,8 @@ article,aside{padding:18px 0;border-top:1px solid var(--line);margin-top:14px}as
 .btn{margin-top:8px;font-size:14px}.tools button,section button{margin:8px 4px 0 0;font-size:13px}footer{padding-top:14px}#s{text-transform:uppercase}
 @media(min-width:950px){main{width:min(1040px,96%);display:grid;grid-template-columns:40% 1fr;column-gap:7%;align-content:start}header,section:not(:empty),footer,main>details:not(#import),#error{grid-column:1/-1}.hero{grid-column:1;grid-row:2;padding:44px 0 24px}.hero svg{width:22%;flex-basis:22%}h1{font-size:40px}#source,#import,#choose{grid-column:1;max-width:100%;width:100%;text-align:left}.nav{grid-column:2;grid-row:2;align-self:start;margin-top:40px}form{grid-column:2;grid-row:3/8;margin-top:-72px}#import{align-self:start}#source{align-self:end}main:has(#status){display:block;width:680px}main:has(#status) form{margin-top:0}}
 #multi input,#budget,#goal{word-spacing:.1em}#terms{margin-left:3px}#import summary:after{margin-left:6px}
+#portfolioPanel{border:0;border-bottom:1px solid var(--line);padding:0 0 10px}#portfolioPanel summary{font-size:14px}#portfolioPanel>summary{color:var(--mint)}#size{font-size:12px;padding:2px 8px;background:#282828;color:var(--silver);border-radius:16px}#portfolioPanel details{margin-top:12px}#portfolioPanel .actions{flex-wrap:wrap}#stocks button{text-align:left}#storeRow{font-size:14px}#portfolioPanel .row{padding:0}.brand svg{background:#101010}
+@media(min-width:950px){main:has(#portfolioPanel) .hero{grid-row:3}main:has(#portfolioPanel) .nav{grid-row:3}main:has(#portfolioPanel) form{grid-row:4/9}}
 </style><!--Copyright 2019 The Manrope Project Authors (https://github.com/googlefonts/manrope)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
@@ -139,6 +141,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <path fill="var(--mint)" d="M50 39L52 36H54V23H58V36H60V93H50V68L57 70L54 65L50 63ZM74 39L72 36H70V23H66V36H64V93H74V68L67 70L70 65L74 63Z"/>
 <path fill-rule="evenodd" d="M50 92H74L76 97L70 105H54L48 97ZM53 95L56 100H60L59 97ZM71 95L68 100H64L65 97Z"/></svg>
 <strong>Bull<em>Radar</em></strong></div><button id="theme" aria-label="Переключить цветной и монохромный режим"><i></i><i></i><i></i></button></header>
+<details id="portfolioPanel">
+<summary>Мой портфель <span id="size">0</span></summary>
+<p id="info" role="status">Введите тикер, количество, среднюю цену и цену допокупки в калькуляторе. Затем нажмите «Добавить позицию».</p>
+<div id="stocks"></div>
+<div class="actions"><button id="storeRow">Добавить позицию</button><button id="fresh">Новая акция</button></div>
+<small>Позиции хранятся только до закрытия или перезагрузки страницы.</small>
+<details><summary>Импорт от брокера</summary><p>Автоматический импорт ещё не подключён. После запуска сервера здесь можно будет выбрать Т-Инвестиции и счёт. Регистрация сама по себе не даёт доступа к портфелю. Не отправляйте токен в чат.</p></details>
+</details>
 
 <div class="hero"><div><small id="headline">Выход из позиции</small><h1 id="priceOut">— ₽</h1><p id="delta">Заполните позицию и бюджет</p></div>
 <svg viewBox="0 0 112 90" aria-hidden="true" fill="var(--red)"><path d="M6 22h2v50H6zM0 29h14v28H0zM30 43h2v42h-2zM24 50h14v23H24z"/><path fill="var(--mint)" d="M54 33h2v45h-2zM48 40h14v28H48zM78 15h2v46h-2zM72 22h14v30H72zM102 1h2v42h-2zM96 8h14v23H96z"/></svg></div>
@@ -323,4 +333,42 @@ for(const [k,v] of Object.entries({portfolio:'Портфель',summary:'Сво�
  const a=document.createElement('a');a.textContent=v;a.href='https://t.me/BullRadar_sharesbot?text=%2F'+k;a.className='btn';$('shortcuts').append(a)
 }
 
+;(()=>{
+const rows=new Map()
+function render(){
+ $('size').textContent=rows.size
+ $('stocks').replaceChildren()
+ for(const [ticker,x] of rows){
+  const row=document.createElement('div'),select=document.createElement('button'),remove=document.createElement('button')
+  row.className='row'
+  select.textContent=ticker+' · '+fmt(x.qty)+' шт. · '+rub(x.avg,8)
+  select.onclick=()=>{
+   $('reset').click()
+   for(const k of ['s',...fields,'budget','b1'])$(k).value=x[k]??''
+   $('source').textContent='Портфель · '+ticker
+   $('portfolioPanel').open=false
+   $('limits').open=false
+   clearResults()
+  }
+  remove.textContent='Удалить';remove.className='red'
+  remove.onclick=()=>{rows.delete(ticker);render();if($('s').value.toUpperCase()===ticker)$('reset').click();$('info').textContent='Удалено · '+ticker}
+  row.append(select,remove);$('stocks').append(row)
+ }
+}
+$('fresh').onclick=()=>{$('reset').click();$('portfolioPanel').open=false;$('s').focus()}
+$('storeRow').onclick=()=>{
+ try{
+  const x=read()
+  compute(x,0)
+  const update=rows.has(x.s)
+  if(!update&&rows.size>=200)throw Error('До 200 акций за сеанс.')
+  const record=Object.fromEntries(['s',...fields,'budget','b1'].map(k=>[k,$(k).value]))
+  record.s=x.s;record.qty=x.qty;record.avg=x.avg
+  rows.set(x.s,record)
+  render()
+  $('info').textContent=x.s+(update?' · позиция обновлена':' · добавлено в портфель')
+  $('source').textContent='Портфель · '+x.s
+ }catch(err){$('info').textContent='Проверьте тикер, количество, среднюю цену, цену допокупки и параметры лота.'}
+}
+})()
 </script></html>
